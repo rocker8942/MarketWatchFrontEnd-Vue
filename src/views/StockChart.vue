@@ -498,41 +498,19 @@ export default defineComponent({
 
                 console.log(`Refreshing stock price for: ${this.loadedStockCode}, mode: ${this.refreshMode}`);
 
-                // For full history, create a custom axios instance with extended timeout
+                const client = ApiService.vueInstance.axios;
                 let response;
-                if (isFullHistory || days > 365 || this.refreshSource === 'KRX') {
-                    // Get the current access token
-                    const token = this.$oidc.accessToken;
-
-                    // Create temporary client with 3-minute timeout and auth token
-                    const customAxios = ApiService.vueInstance.axios.create({
-                        baseURL: ApiService.baseUrl,
-                        timeout: 180000, // 3 minutes
-                        headers: {
-                            ...ApiService.vueInstance.axios.defaults.headers.common,
-                            Authorization: `Bearer ${token}`
-                        }
-                    });
-
-                    customAxios.interceptors.request.use(config => {
-                        config.headers.Authorization = `Bearer ${this.$oidc.accessToken}`;
-                        return config;
-                    });
-                    if (this.refreshSource === 'KRX' && isFullHistory) {
-                        response = await refreshKrxMaximum(customAxios, this.loadedStockCode,
-                            progress => { this.krxProgress = `${progress.completed}/${progress.total} batches, through ${progress.endDate}: ${progress.recordsUpdated} records updated`; },
-                            () => this.stopKrxRefresh);
-                        if (response.stopped) {
-                            ElMessage.info(`KRX refresh stopped. ${response.recordsUpdated} records updated; completed batches remain saved.`);
-                            await this.loadStockData();
-                            return;
-                        }
-                    } else {
-                        response = await refreshPrice(customAxios, this.loadedStockCode, this.refreshSource, isFullHistory, days);
+                if (this.refreshSource === 'KRX' && isFullHistory) {
+                    response = await refreshKrxMaximum(client, this.loadedStockCode,
+                        progress => { this.krxProgress = `${progress.completed}/${progress.total} batches, through ${progress.endDate}: ${progress.recordsUpdated} records updated`; },
+                        () => this.stopKrxRefresh);
+                    if (response.stopped) {
+                        ElMessage.info(`KRX refresh stopped. ${response.recordsUpdated} records updated; completed batches remain saved.`);
+                        await this.loadStockData();
+                        return;
                     }
                 } else {
-                    // Use standard client with default timeout
-                    response = await refreshPrice(ApiService.vueInstance.axios, this.loadedStockCode, this.refreshSource, false, days);
+                    response = await refreshPrice(client, this.loadedStockCode, this.refreshSource, isFullHistory, days);
                 }
 
                 console.log('Refresh response:', response);
@@ -553,7 +531,7 @@ export default defineComponent({
                 console.error('Error refreshing stock price:', error);
 
                 // Detect timeout specifically
-                if (error.code === 'ECONNABORTED') {
+                if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
                     const modeText = this.refreshMode === 'full' ? 'Full history' : 'Data';
                     ElMessage.error(`${modeText} refresh timed out. Please try again.`);
                 } else {

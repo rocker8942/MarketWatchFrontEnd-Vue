@@ -1,5 +1,7 @@
 import type { AxiosInstance } from 'axios';
 
+const LONG_REFRESH_TIMEOUT_MS = 180_000;
+
 export type PriceSource = 'Yahoo' | 'Naver' | 'KRX';
 export const supportsNaver = (code: string): boolean => /^[0-9]{6}\.(KS|KQ)$/i.test(code);
 
@@ -23,6 +25,7 @@ export async function refreshKrxMaximum(client: AxiosInstance, code: string,
         const batchEnd = new Date(Math.min(start + batch, end)).toISOString().slice(0, 10);
         try {
             const response = (await client.post('/api/app/stock-price/refresh-stock-price-from-yahoo', null, {
+                timeout: LONG_REFRESH_TIMEOUT_MS,
                 params: { stockCode: code, source: 'KRX', fullHistory: false, startDate, endDate: batchEnd }
             })).data;
             if (!response?.success) throw new Error(response?.message || 'KRX batch failed.');
@@ -42,7 +45,9 @@ export async function refreshPrice(client: AxiosInstance, code: string, source: 
         throw new Error(`${source} supports Korean .KS/.KQ stocks only.`);
     }
     if (source === 'KRX' && (fullHistory || days > 365)) throw new Error('KRX supports up to 365 calendar days per refresh.');
+    const useLongTimeout = fullHistory || days > 365 || source === 'KRX';
     return (await client.post('/api/app/stock-price/refresh-stock-price-from-yahoo', null, {
+        ...(useLongTimeout ? { timeout: LONG_REFRESH_TIMEOUT_MS } : {}),
         params: { stockCode: code, days: fullHistory ? undefined : days, fullHistory, source }
     })).data;
 }

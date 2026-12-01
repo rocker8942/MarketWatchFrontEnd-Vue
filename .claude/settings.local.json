@@ -54,7 +54,11 @@
       "Bash(git -C \"G:\\\\SourceCode\\\\MarketWatchWeb_AbpBackEnd\" status --porcelain -- \"src/MarketWatchWeb.HttpApi.Host/TempModels\")",
       "Bash(npm run build)",
       "Bash(npm run lint)",
-      "Bash(npm run test:unit:*)"
+      "Bash(npm run test:unit:*)",
+      "Bash(git checkout:*)",
+      "Bash(.CreateClient.bat)",
+      "Bash(dotnet-nswag run:*)",
+      "Bash(cd:*)"
     ],
     "deny": [],
     "ask": []
